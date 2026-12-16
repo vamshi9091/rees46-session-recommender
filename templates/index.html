@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>REES46 product recommendations</title>
+<style>
+body{max-width:1050px;margin:auto;padding:24px;font:1rem/1.5 "Segoe UI",sans-serif;color:#173830;background:#fafbf7}
+h1,h2{line-height:1.2}button{font:inherit;cursor:pointer;padding:.4rem .7rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}
+article{padding:10px;background:white;border:1px solid #cedad1;border-radius:8px}
+img{width:100%;height:100px;object-fit:contain}small{display:block}td,th{text-align:left;padding:4px 12px}
+</style><main><h1>Session recommendations</h1>
+<p>Click a product to add a view. Stock photos illustrate its category.</p>
+<h2>Browse products</h2><div id="browse" class="grid"></div>
+<h2>Your session</h2><p id="session"></p><button id="clear">Clear session</button>
+<h2>Recommended next</h2><p id="status" role="status"></p><div id="results" class="grid"></div>
+<details><summary>Validation results and model selection</summary>
+<p>{{ winner }} has the highest measured neural validation Recall@20. Equal scores favour GRU4Rec.</p>
+<table><tr><th>Model</th><th>Recall@20</th><th>Status</th></tr>
+{% for row in rows %}<tr><td>{{ row.Model }}</td><td>{{ row['Validation Recall@20'] }}</td><td>{{ row.Status }}</td></tr>{% endfor %}</table></details></main>
+<script>
+const views = [];
+let version = 0;
+function draw(id, products) {
+  const container = document.getElementById(id);
+  container.replaceChildren();
+  for (const p of products) {
+    const card = document.createElement('article');
+    const img = document.createElement('img');
+    img.src = p.image_path; img.alt = p.category || 'Category unavailable';
+    const button = document.createElement('button');
+    button.textContent = 'View ' + p.product_id;
+    button.onclick = () => { views.push(p.product_id); refresh(); };
+    const label = document.createElement('small');
+    label.textContent = p.category || 'Category unavailable';
+    card.append(img, button, label);
+    if (p.credit) {
+      const link = document.createElement('a');
+      link.href = p.credit.source_url; link.textContent = 'Photo by ' + p.credit.photographer;
+      card.append(link);
+    }
+    container.append(card);
+  }
+}
+async function refresh() {
+  const current = ++version;
+  document.getElementById('session').textContent = views.join(' → ') || 'No views yet';
+  const status = document.getElementById('status');
+  try {
+    const response = await fetch('/recommend', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({session:views})});
+    if (!response.ok) throw Error();
+    const data = await response.json();
+    if (current !== version) return;
+    status.textContent = data.source;
+    draw('results', data.recommendations);
+  } catch {
+    if (current === version) { status.textContent = 'Could not load recommendations.'; draw('results', []); }
+  }
+}
+document.getElementById('clear').onclick = () => { views.length = 0; refresh(); };
+draw('browse', {{ catalogue|tojson }});
+refresh();
+</script></html>

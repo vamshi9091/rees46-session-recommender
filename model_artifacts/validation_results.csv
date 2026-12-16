@@ -1,0 +1,4 @@
+Model,Eligible validation targets,Validation Recall@20,Status
+Most-popular baseline,20261,0.05503183455900498,Measured
+GRU4Rec,20261,0.40269483243670107,Measured
+SASRec,20261,,No fully validated epoch
